@@ -502,15 +502,16 @@ impl Agent {
             }
             Err(err) => {
                 let sanitized_message = Self::sanitize_event_error_message(&err);
-                // OPENHUMAN-TAURI-5Z: upstream transient HTTP failures
-                // (408/429/502/503/504) are already retried + filtered at the
-                // provider layer. When retries exhaust they bubble up here via
-                // `Result::Err`, and re-reporting under `domain=agent` escapes
-                // the `domain=llm_provider` filter — one Sentry event per
-                // failed turn for a transient infrastructure blip. Route
-                // through `report_error_or_expected` so the classifier demotes
-                // those (and other expected user-state errors) to a warn-level
-                // breadcrumb while preserving the AgentError publish + return.
+                // OPENHUMAN-TAURI-5Z + budget-noise cluster: upstream transient
+                // HTTP failures (408/429/502/503/504) are already retried + filtered
+                // at the provider layer, and budget-exhausted 400s bubble up from
+                // the same path. Re-reporting under `domain=agent` would escape
+                // the `domain=llm_provider` filter — one Sentry event per failed
+                // turn for a transient infrastructure blip or known user-state
+                // budget condition. Route through `report_error_or_expected` so
+                // the unified classifier (transient HTTP + network-unreachable +
+                // budget-exhausted + …) demotes those to a warn/info breadcrumb
+                // while preserving the AgentError publish + return.
                 crate::core::observability::report_error_or_expected(
                     &err,
                     "agent",
