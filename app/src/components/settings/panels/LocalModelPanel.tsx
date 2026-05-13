@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 
+import { useT } from '../../../lib/i18n/I18nContext';
 import { triggerLocalAiAssetBootstrap } from '../../../utils/localAiBootstrap';
 import {
   formatBytes,
@@ -31,6 +32,7 @@ const formatRamGb = (bytes: number): string => {
 };
 
 const LocalModelPanel = () => {
+  const { t } = useT();
   const { navigateBack, navigateToSettings, breadcrumbs } = useSettingsNavigation();
   const [status, setStatus] = useState<LocalAiStatus | null>(null);
   const [downloads, setDownloads] = useState<LocalAiDownloadsProgress | null>(null);
@@ -169,7 +171,9 @@ const LocalModelPanel = () => {
       const freshStatus = await openhumanLocalAiStatus();
       setStatus(freshStatus.result);
       if (freshStatus.result?.state === 'ready') {
-        setBootstrapMessage(force ? 'Re-bootstrap complete' : 'Models verified');
+        setBootstrapMessage(
+          force ? t('localModel.rebootstrapComplete') : t('localModel.modelsVerified')
+        );
       }
       setTimeout(() => setBootstrapMessage(''), 3000);
     } catch (err) {
@@ -230,7 +234,7 @@ const LocalModelPanel = () => {
   return (
     <div>
       <SettingsHeader
-        title="Local AI Model"
+        title={t('settings.ai.localSetup')}
         showBackButton={true}
         onBack={navigateBack}
         breadcrumbs={breadcrumbs}
@@ -256,6 +260,25 @@ const LocalModelPanel = () => {
           }}
         />
 
+        {/* Simplified download status */}
+        <section className="bg-stone-50 rounded-lg border border-stone-200 p-4 space-y-3">
+          <h3 className="text-sm font-semibold text-stone-900">{t('localModel.modelStatus')}</h3>
+
+          <div className="text-sm text-stone-600">
+            State:{' '}
+            <span
+              className={`font-medium ${
+                currentState === 'ready'
+                  ? 'text-green-600'
+                  : currentState === 'downloading' || currentState === 'installing'
+                    ? 'text-primary-600'
+                    : currentState === 'degraded'
+                      ? 'text-amber-700'
+                      : 'text-stone-700'
+              }`}>
+              {currentState ?? 'unknown'}
+            </span>
+          </div>
         {/*
           Simplified Model Status — only meaningful AFTER Ollama is on disk.
           Before that, every readout here ("idle"/"missing", Re-bootstrap
@@ -314,6 +337,21 @@ const LocalModelPanel = () => {
               </div>
             )}
 
+          <div className="flex gap-2">
+            <button
+              type="button"
+              onClick={() => void triggerDownload(false)}
+              disabled={isTriggeringDownload}
+              className="rounded-lg border border-primary-400 bg-primary-50 px-3 py-2 text-sm text-primary-700 disabled:opacity-50">
+              {isTriggeringDownload ? t('misc.downloading') : t('localModel.downloadModels')}
+            </button>
+            <button
+              type="button"
+              onClick={() => void loadStatus()}
+              className="rounded-lg border border-stone-300 bg-stone-100 px-3 py-2 text-sm text-stone-700">
+              {t('common.refresh')}
+            </button>
+          </div>
             {bootstrapMessage && <div className="text-xs text-green-700">{bootstrapMessage}</div>}
 
             <div className="flex gap-2">
@@ -342,10 +380,8 @@ const LocalModelPanel = () => {
 
         <section className="bg-stone-50 rounded-lg border border-stone-200 p-4 space-y-3">
           <div>
-            <h3 className="text-sm font-semibold text-stone-900">Usage</h3>
-            <p className="text-xs text-stone-500 mt-0.5">
-              Choose which subsystems run on the local model. Anything off uses the cloud.
-            </p>
+            <h3 className="text-sm font-semibold text-stone-900">{t('localModel.usage')}</h3>
+            <p className="text-xs text-stone-500 mt-0.5">{t('localModel.usageDesc')}</p>
           </div>
 
           <label className="flex items-start gap-3 cursor-pointer">
@@ -357,11 +393,8 @@ const LocalModelPanel = () => {
               onChange={e => void updateUsage({ runtime_enabled: e.target.checked })}
             />
             <div>
-              <div className="text-sm text-stone-900">Enable local AI runtime</div>
-              <div className="text-xs text-stone-500">
-                Master switch. Off by default — Ollama stays idle. When on, the tree summarizer,
-                screen intelligence, and autocomplete always use the local model.
-              </div>
+              <div className="text-sm text-stone-900">{t('localModel.enableRuntime')}</div>
+              <div className="text-xs text-stone-500">{t('localModel.enableRuntimeDesc')}</div>
             </div>
           </label>
 
@@ -370,23 +403,23 @@ const LocalModelPanel = () => {
               [
                 {
                   key: 'usage_embeddings' as const,
-                  label: 'Embeddings',
-                  hint: 'Generate memory embeddings locally instead of in the cloud.',
+                  label: t('localModel.usage.embeddings'),
+                  hint: t('localModel.usage.embeddingsDesc'),
                 },
                 {
                   key: 'usage_heartbeat' as const,
-                  label: 'Heartbeat',
-                  hint: 'Run heartbeat reasoning locally.',
+                  label: t('localModel.usage.heartbeat'),
+                  hint: t('localModel.usage.heartbeatDesc'),
                 },
                 {
                   key: 'usage_learning_reflection' as const,
-                  label: 'Learning / reflection',
-                  hint: 'Run learning and reflection passes locally.',
+                  label: t('localModel.usage.learningReflection'),
+                  hint: t('localModel.usage.learningReflectionDesc'),
                 },
                 {
                   key: 'usage_subconscious' as const,
-                  label: 'Subconscious',
-                  hint: 'Run subconscious evaluation locally.',
+                  label: t('localModel.usage.subconscious'),
+                  hint: t('localModel.usage.subconsciousDesc'),
                 },
               ] as const
             ).map(({ key, label, hint }) => (
@@ -415,6 +448,9 @@ const LocalModelPanel = () => {
 
         <button
           type="button"
+          onClick={() => navigateToSettings('local-model-debug')}
+          className="flex items-center gap-1.5 text-xs text-stone-400 hover:text-stone-600 transition-colors">
+          {t('localModel.advancedSettings')}
           onClick={() => {
             if (runtimeEnabled) navigateToSettings('local-model-debug');
           }}
